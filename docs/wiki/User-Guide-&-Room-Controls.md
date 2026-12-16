@@ -32,7 +32,7 @@ MovieNight protects your privacy by requiring host authorization before any part
 
 ## 2. Joining an Existing Room
 
-1. Click an invite link, or open MovieNight and enter the 6-character room code in the **JOIN ROOM** card.
+1. Click an invite link to see the room invitation and its **JOIN THIS SCREENING** button, or open MovieNight and enter the 6-character room code in the **JOIN ROOM** card.
 2. Enter your display name and choose an avatar.
 3. Click **JOIN SCREENING ROOM**.
 4. Wait briefly while the host reviews your knock request. Once admitted, you will be transitioned directly to the screening room in lock-step sync!

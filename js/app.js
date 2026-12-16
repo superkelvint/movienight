@@ -20,6 +20,7 @@ const state = {
   connectionStatus: "disconnected",
   hostClaimRetries: 0,
   joinRetries: 0,
+  inviteRoomId: null,
   movieMode: false,
 
   // Host Approval & Controls
@@ -238,6 +239,10 @@ const elements = {
   roomIdInput: document.getElementById("room-id"),
   createRoomBtn: document.getElementById("create-room-btn"),
   joinRoomBtn: document.getElementById("join-room-btn"),
+  boothLabelText: document.getElementById("booth-label-text"),
+  inviteNotice: document.getElementById("invite-notice"),
+  inviteRoomCode: document.getElementById("invite-room-code"),
+  usernameLabel: document.getElementById("username-label"),
   refreshAvatarsBtn: document.getElementById("refresh-avatars"),
   customAvatarToggle: document.getElementById("custom-avatar-toggle"),
   customAvatarPanel: document.getElementById("custom-avatar-panel"),
@@ -1097,7 +1102,9 @@ function setupTransportControls() {
 function setupEventListeners() {
   // Home
   elements.createRoomBtn?.addEventListener("click", () => createRoom());
-  elements.joinRoomBtn?.addEventListener("click", () => joinRoom());
+  elements.joinRoomBtn?.addEventListener("click", () =>
+    joinRoom(state.inviteRoomId),
+  );
   elements.refreshAvatarsBtn?.addEventListener("click", refreshAvatars);
   elements.useCustomAvatarBtn?.addEventListener("click", useCustomAvatar);
   elements.customAvatarToggle?.addEventListener(
@@ -1478,6 +1485,12 @@ function getRoomSession() {
 }
 
 async function checkAndRestoreSession() {
+  const invite = getInviteUrlData();
+  if (invite) {
+    showInviteLanding(invite);
+    return;
+  }
+
   const session = getRoomSession();
   if (!session || !session.roomId) {
     checkUrlForInvite();
@@ -1510,7 +1523,9 @@ function resetJoinButton() {
   if (elements.joinRoomBtn) {
     elements.joinRoomBtn.disabled = false;
     elements.joinRoomBtn.innerHTML =
-      '<i class="fas fa-sign-in-alt"></i> JOIN THE ROOM';
+      state.inviteRoomId
+        ? '<i class="fas fa-sign-in-alt"></i> JOIN THIS SCREENING'
+        : '<i class="fas fa-sign-in-alt"></i> JOIN THE ROOM';
   }
 }
 
@@ -5498,6 +5513,51 @@ function copyRoomLinkToClipboard() {
 // ============================================================
 // URL helpers
 // ============================================================
+function getInviteUrlData() {
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const room = urlParams.get("room")?.trim();
+    const token = urlParams.get("token")?.trim();
+    if (!room || !token) return null;
+    return { roomId: room.toUpperCase(), token };
+  } catch (e) {
+    return null;
+  }
+}
+
+function showInviteLanding(invite) {
+  state.inviteRoomId = invite.roomId;
+  state.capabilityToken = invite.token;
+  if (elements.roomIdInput) elements.roomIdInput.value = invite.roomId;
+  elements.homeScreen?.classList.add("invite-mode");
+  if (elements.boothLabelText) {
+    elements.boothLabelText.textContent = "ROOM INVITATION";
+  }
+  if (elements.inviteRoomCode) {
+    elements.inviteRoomCode.textContent = invite.roomId;
+  }
+  elements.inviteNotice?.classList.remove("hidden");
+  if (elements.usernameLabel) elements.usernameLabel.textContent = "YOUR NAME";
+  if (elements.joinRoomBtn) {
+    elements.joinRoomBtn.innerHTML =
+      '<i class="fas fa-sign-in-alt"></i> JOIN THIS SCREENING';
+  }
+}
+
+function clearInviteLanding() {
+  state.inviteRoomId = null;
+  elements.homeScreen?.classList.remove("invite-mode");
+  elements.inviteNotice?.classList.add("hidden");
+  if (elements.boothLabelText) elements.boothLabelText.textContent = "TICKET BOOTH";
+  if (elements.usernameLabel) {
+    elements.usernameLabel.textContent = "NAME ON THE MARQUEE";
+  }
+  if (elements.joinRoomBtn) {
+    elements.joinRoomBtn.innerHTML =
+      '<i class="fas fa-sign-in-alt"></i> JOIN THE ROOM';
+  }
+}
+
 function updateUrlWithRoom(roomId) {
   try {
     const tokenParam = state.capabilityToken
@@ -5514,6 +5574,7 @@ function clearUrlRoom() {
   try {
     window.history.replaceState({}, "", window.location.pathname);
   } catch (e) {}
+  clearInviteLanding();
 }
 
 function checkUrlForInvite() {
@@ -5521,6 +5582,11 @@ function checkUrlForInvite() {
     const urlParams = new URLSearchParams(window.location.search);
     const roomParam = urlParams.get("room");
     const tokenParam = urlParams.get("token");
+    const invite = getInviteUrlData();
+    if (invite) {
+      showInviteLanding(invite);
+      return;
+    }
     if (tokenParam) {
       state.capabilityToken = tokenParam.trim();
     }

@@ -389,6 +389,56 @@ h1 em {
   margin-bottom: 18px;
 }
 
+.invite-notice {
+  margin: 0 0 22px;
+  padding: 17px 18px;
+  border: 1px solid rgba(240, 166, 58, .42);
+  border-radius: 12px;
+  background: rgba(240, 166, 58, .08);
+}
+
+.invite-notice.hidden {
+  display: none !important;
+}
+
+.invite-notice-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--amber);
+  font: 700 12px var(--fm);
+  letter-spacing: .16em;
+}
+
+.invite-notice p {
+  margin: 9px 0 13px;
+  color: var(--ink2);
+  font: 400 13px/1.5 var(--fu);
+}
+
+.invite-room-label {
+  color: var(--ink3);
+  font: 600 10px var(--fm);
+  letter-spacing: .16em;
+}
+
+.invite-room-label strong {
+  margin-left: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  letter-spacing: .1em;
+}
+
+#home-screen.invite-mode #create-room-btn,
+#home-screen.invite-mode .booth > .or-rule,
+#home-screen.invite-mode #codeBoxes {
+  display: none !important;
+}
+
+#home-screen.invite-mode #join-room-btn {
+  margin-top: 18px;
+}
+
 .booth-row {
   display: flex;
   align-items: center;
