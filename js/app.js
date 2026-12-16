@@ -295,7 +295,15 @@ const elements = {
   screenShareVideo: document.getElementById("screen-share-video"),
   subtitleFileInput: document.getElementById("subtitle-file-input"),
   subtitleFileBtn: document.getElementById("subtitleFileBtn"),
+  subtitleMenuBtn: document.getElementById("subtitleMenuBtn"),
+  subtitleControls: document.getElementById("subtitleControls"),
+  subtitlePopover: document.getElementById("subtitlePopover"),
+  subtitleCloseBtn: document.getElementById("subtitleCloseBtn"),
+  subtitleLoadedLabel: document.getElementById("subtitleLoadedLabel"),
+  subtitleEmptyHelp: document.getElementById("subtitleEmptyHelp"),
+  subtitleToggleRow: document.getElementById("subtitleToggleRow"),
   subtitleToggleBtn: document.getElementById("subtitleToggleBtn"),
+  subtitleOffsetControls: document.getElementById("subtitleOffsetControls"),
   subtitleEarlierBtn: document.getElementById("subtitleEarlierBtn"),
   subtitleLaterBtn: document.getElementById("subtitleLaterBtn"),
   subtitleOffsetReadout: document.getElementById("subtitleOffsetReadout"),
@@ -641,6 +649,11 @@ function adjustLocalSubtitleOffset(deltaSeconds) {
   renderLocalSubtitle();
 }
 
+function setSubtitlePopoverOpen(isOpen) {
+  elements.subtitlePopover?.classList.toggle("hidden", !isOpen);
+  elements.subtitleMenuBtn?.setAttribute("aria-expanded", String(isOpen));
+}
+
 function clearLocalSubtitles() {
   state.localSubtitleCues = [];
   state.localSubtitlesVisible = true;
@@ -650,15 +663,16 @@ function clearLocalSubtitles() {
     elements.localSubtitleOverlay.classList.add("hidden");
   }
   if (elements.subtitleToggleBtn) {
-    elements.subtitleToggleBtn.classList.add("hidden");
     elements.subtitleToggleBtn.setAttribute("aria-pressed", "false");
-    elements.subtitleToggleBtn.title = "No subtitles loaded";
+    elements.subtitleToggleBtn.textContent = "OFF";
+    elements.subtitleToggleBtn.title = "Show subtitles";
   }
-  [
-    elements.subtitleEarlierBtn,
-    elements.subtitleLaterBtn,
-    elements.subtitleOffsetReadout,
-  ].forEach((control) => control?.classList.add("hidden"));
+  elements.subtitleToggleRow?.classList.add("hidden");
+  elements.subtitleOffsetControls?.classList.add("hidden");
+  elements.subtitleLoadedLabel?.classList.add("hidden");
+  if (elements.subtitleLoadedLabel) elements.subtitleLoadedLabel.textContent = "";
+  elements.subtitleEmptyHelp?.classList.remove("hidden");
+  elements.subtitleMenuBtn?.classList.remove("has-captions");
 }
 
 async function loadLocalSubtitles(file) {
@@ -676,15 +690,18 @@ async function loadLocalSubtitles(file) {
     state.localSubtitlesVisible = true;
     state.localSubtitleOffsetSeconds = 0;
     if (elements.subtitleToggleBtn) {
-      elements.subtitleToggleBtn.classList.remove("hidden");
       elements.subtitleToggleBtn.setAttribute("aria-pressed", "true");
       elements.subtitleToggleBtn.title = "Hide subtitles";
+      elements.subtitleToggleBtn.textContent = "ON";
     }
-    [
-      elements.subtitleEarlierBtn,
-      elements.subtitleLaterBtn,
-      elements.subtitleOffsetReadout,
-    ].forEach((control) => control?.classList.remove("hidden"));
+    elements.subtitleToggleRow?.classList.remove("hidden");
+    elements.subtitleOffsetControls?.classList.remove("hidden");
+    elements.subtitleLoadedLabel?.classList.remove("hidden");
+    if (elements.subtitleLoadedLabel) {
+      elements.subtitleLoadedLabel.textContent = file.name;
+    }
+    elements.subtitleEmptyHelp?.classList.add("hidden");
+    elements.subtitleMenuBtn?.classList.add("has-captions");
     updateSubtitleOffsetReadout();
     renderLocalSubtitle();
     showToast(`Loaded your subtitles: ${file.name}`, "success", 2500);
@@ -827,6 +844,23 @@ function setupTransportControls() {
   const tpVol = document.getElementById("tpVol");
   const tpFsBtn = document.getElementById("tpFsBtn");
 
+  elements.subtitleMenuBtn?.addEventListener("click", () => {
+    const isOpen = elements.subtitlePopover?.classList.contains("hidden");
+    setSubtitlePopoverOpen(!!isOpen);
+  });
+  elements.subtitleCloseBtn?.addEventListener("click", () => {
+    setSubtitlePopoverOpen(false);
+    elements.subtitleMenuBtn?.focus();
+  });
+  document.addEventListener("click", (event) => {
+    if (!elements.subtitleControls?.contains(event.target)) {
+      setSubtitlePopoverOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setSubtitlePopoverOpen(false);
+  });
+
   if (elements.subtitleFileBtn && elements.subtitleFileInput) {
     elements.subtitleFileBtn.addEventListener("click", () => {
       elements.subtitleFileInput.click();
@@ -844,6 +878,9 @@ function setupTransportControls() {
         "aria-pressed",
         String(state.localSubtitlesVisible),
       );
+      elements.subtitleToggleBtn.textContent = state.localSubtitlesVisible
+        ? "ON"
+        : "OFF";
       elements.subtitleToggleBtn.title = state.localSubtitlesVisible
         ? "Hide subtitles"
         : "Show subtitles";

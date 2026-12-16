@@ -73,7 +73,7 @@ Best for streaming presentations, desktop applications, or browser tabs:
 4. Click **Share**.
 
 ### Your Own Subtitle File
-While a video is playing, click **SRT** in the playback controls and choose a `.srt` file from your device. Captions follow the room's synchronized playback time and appear only on your screen; each viewer can choose their own subtitle file. Use **CC** to hide or show the loaded captions, and **−0.5s** / **+0.5s** to move captions earlier or later. The delay readout shows the current adjustment; positive values make subtitles appear later. The file is read locally and is not sent to the room.
+While a video is playing, open **Subtitle Settings** in the playback controls and choose **Load .SRT File**. Captions follow the room's synchronized playback time and appear only on your screen; each viewer can choose their own subtitle file. In Subtitle Settings, toggle captions and use **−0.5s** / **+0.5s** to move them earlier or later. The delay readout shows the current adjustment; positive values make subtitles appear later. The file is read locally and is not sent to the room.
 
 ---
 
