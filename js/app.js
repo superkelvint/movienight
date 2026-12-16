@@ -563,6 +563,24 @@ function fmtTransportTime(s) {
   return minutes + ":" + String(seconds).padStart(2, "0");
 }
 
+function updateSeekControl(seek, duration, currentTime) {
+  if (!seek) return;
+  if (!Number.isFinite(duration) || duration <= 0) {
+    seek.max = "0";
+    seek.value = "0";
+    seek.disabled = true;
+    return;
+  }
+
+  seek.min = "0";
+  seek.max = String(duration);
+  seek.step = "0.1";
+  seek.disabled = false;
+  if (!seek.matches(":active")) {
+    seek.value = String(Math.min(duration, Math.max(0, currentTime || 0)));
+  }
+}
+
 function parseSrtTimestamp(value) {
   const match = value.match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{1,3})$/);
   if (!match) return null;
@@ -811,9 +829,7 @@ function startTransportTicker() {
       tpDurTime.textContent =
         duration > 0 ? fmtTransportTime(duration) : "--:--";
     }
-    if (tpSeek && duration > 0 && !tpSeek.matches(":active")) {
-      tpSeek.value = Math.min(1000, Math.max(0, (curTime / duration) * 1000));
-    }
+    updateSeekControl(tpSeek, duration, curTime);
     // For non-presenters watching WebRTC stream: smoothly increment local playback offset between heartbeats if playing
     if (
       !state.isGroupVideoPresenter &&
@@ -919,9 +935,7 @@ function setupTransportControls() {
       if (tpCurTime) tpCurTime.textContent = fmtTransportTime(curTime);
       if (tpDurTime && duration > 0)
         tpDurTime.textContent = fmtTransportTime(duration);
-      if (tpSeek && duration > 0 && !tpSeek.matches(":active")) {
-        tpSeek.value = Math.min(1000, Math.max(0, (curTime / duration) * 1000));
-      }
+      updateSeekControl(tpSeek, duration, curTime);
     });
   }
 
@@ -1069,7 +1083,7 @@ function setupTransportControls() {
       const duration = getActiveVideoDuration();
       if (!duration || duration <= 0 || !Number.isFinite(duration)) return;
 
-      const targetTime = (tpSeek.value / 1000) * duration;
+      const targetTime = Number(tpSeek.value);
       if (!Number.isFinite(targetTime) || isNaN(targetTime)) return;
 
       if (state.isGroupVideoPresenter) {
@@ -4885,7 +4899,7 @@ function handleGroupVideoStop() {
   const tpSeek = document.getElementById("tpSeek");
   if (tpCurTime) tpCurTime.textContent = "--:--";
   if (tpDurTime) tpDurTime.textContent = "--:--";
-  if (tpSeek) tpSeek.value = 0;
+  updateSeekControl(tpSeek, 0, 0);
 
   cleanUpActivePlayer();
 
@@ -5147,9 +5161,7 @@ function handleGroupVideoSync(data) {
     if (tpDurTime && duration > 0) {
       tpDurTime.textContent = fmtTransportTime(duration);
     }
-    if (tpSeek && duration > 0 && !tpSeek.matches(":active")) {
-      tpSeek.value = Math.min(1000, Math.max(0, (curTime / duration) * 1000));
-    }
+    updateSeekControl(tpSeek, duration, curTime);
     return;
   }
 
@@ -5231,9 +5243,7 @@ function handleGroupVideoSync(data) {
   if (tpDurTime && duration > 0) {
     tpDurTime.textContent = fmtTransportTime(duration);
   }
-  if (tpSeek && duration > 0 && !tpSeek.matches(":active")) {
-    tpSeek.value = Math.min(1000, Math.max(0, (curTime / duration) * 1000));
-  }
+  updateSeekControl(tpSeek, duration, curTime);
 }
 
 // ============================================================
