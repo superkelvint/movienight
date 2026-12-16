@@ -810,6 +810,16 @@ function setupTransportControls() {
   }
 
   if (videoEl) {
+    videoEl.addEventListener("click", () => {
+      if (
+        state.groupVideoIsEmbed ||
+        (!state.isGroupVideoPresenter && !state.groupVideoTitle)
+      ) {
+        return;
+      }
+      tpPlayBtn?.click();
+    });
+
     videoEl.addEventListener("timeupdate", () => {
       if (state.groupVideoIsEmbed) return;
       // If viewer watching WebRTC stream (srcObject), ignore internal timeupdate
