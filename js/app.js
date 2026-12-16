@@ -1485,13 +1485,16 @@ function getRoomSession() {
 }
 
 async function checkAndRestoreSession() {
+  const session = getRoomSession();
   const invite = getInviteUrlData();
-  if (invite) {
+  if (invite && (!session || session.roomId !== invite.roomId)) {
     showInviteLanding(invite);
     return;
   }
+  if (invite && session?.roomId === invite.roomId) {
+    state.capabilityToken = invite.token;
+  }
 
-  const session = getRoomSession();
   if (!session || !session.roomId) {
     checkUrlForInvite();
     return;
