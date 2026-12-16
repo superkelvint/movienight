@@ -3818,6 +3818,52 @@ function detectEmbedSource(url) {
   return null;
 }
 
+function prepareStreamAudioContext() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!window._streamAudioContext || window._streamAudioContext.state === "closed") {
+      window._streamAudioContext = new AudioContextClass();
+    }
+    const audioContext = window._streamAudioContext;
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch((error) => {
+        console.warn("Could not resume video audio processing:", error);
+      });
+    }
+    return audioContext;
+  } catch (audioErr) {
+    console.warn("Could not initialize video audio processing:", audioErr);
+    return null;
+  }
+}
+
+async function createStereoDownmixAudioTrack(video) {
+  try {
+    const audioContext = prepareStreamAudioContext();
+    if (!audioContext) return null;
+    if (audioContext.state === "suspended") await audioContext.resume();
+    if (audioContext.state !== "running") return null;
+
+    if (!video._audioNodeConnected) {
+      const sourceNode = audioContext.createMediaElementSource(video);
+      const destinationNode = audioContext.createMediaStreamDestination();
+      destinationNode.channelCount = 2;
+      destinationNode.channelCountMode = "explicit";
+      destinationNode.channelInterpretation = "speakers";
+      sourceNode.connect(destinationNode);
+      sourceNode.connect(audioContext.destination);
+      video._audioNodeConnected = true;
+      video._destNode = destinationNode;
+    }
+
+    return video._destNode?.stream?.getAudioTracks?.()[0] || null;
+  } catch (audioErr) {
+    console.warn("Could not create stereo audio downmix; using captured audio:", audioErr);
+    return null;
+  }
+}
+
 function cleanUpActivePlayer() {
   stopPresenterHeartbeat();
   stopTransportTicker();
@@ -4339,6 +4385,7 @@ function startGroupVideo(src, title, explicitEmbedInfo = null) {
   }
 
   // ---- HTML5 Video Mode (Direct Video URL or Local Device File) ----
+  prepareStreamAudioContext();
   const video = elements.screenShareVideo;
   if (!video) return;
 
@@ -4404,7 +4451,7 @@ function startGroupVideo(src, title, explicitEmbedInfo = null) {
     const playPromise = video.play();
     if (playPromise !== undefined) {
       playPromise
-        .then(() => {
+        .then(async () => {
           try {
             let stream = null;
             try {
@@ -4415,38 +4462,14 @@ function startGroupVideo(src, title, explicitEmbedInfo = null) {
                   ? video.mozCaptureStream()
                   : null;
 
-              // 1. Prefer native decoded audio track from captureStream (handles high bitrate, 5.1/7.1, 48kHz, AC3/DTS natively)
-              let audioTrack = null;
-              if (rawStream && rawStream.getAudioTracks().length > 0) {
-                audioTrack = rawStream.getAudioTracks()[0];
-              } else {
-                // Web Audio extraction pipeline fallback if captureStream produced no audio track
-                try {
-                  if (!window._streamAudioContext) {
-                    window._streamAudioContext = new (
-                      window.AudioContext || window.webkitAudioContext
-                    )();
-                  }
-                  const actx = window._streamAudioContext;
-                  if (actx.state === "suspended") actx.resume();
-
-                  if (!video._audioNodeConnected) {
-                    const srcNode = actx.createMediaElementSource(video);
-                    const destNode = actx.createMediaStreamDestination();
-                    srcNode.connect(destNode);
-                    srcNode.connect(actx.destination); // Hear audio locally
-                    video._audioNodeConnected = true;
-                    video._destNode = destNode;
-                  }
-                  if (
-                    video._destNode &&
-                    video._destNode.stream.getAudioTracks().length > 0
-                  ) {
-                    audioTrack = video._destNode.stream.getAudioTracks()[0];
-                  }
-                } catch (audioErr) {
-                  console.warn("WebAudio pipeline fallback notice:", audioErr);
-                }
+              // Downmix multichannel media to stereo so center-channel dialogue
+              // is included in the audio track sent to viewers.
+              const downmixedAudioTrack =
+                await createStereoDownmixAudioTrack(video);
+              const audioTrack =
+                downmixedAudioTrack || rawStream?.getAudioTracks?.()[0] || null;
+              if (downmixedAudioTrack) {
+                console.info("Streaming video audio as a stereo downmix");
               }
 
               if (rawStream) {
