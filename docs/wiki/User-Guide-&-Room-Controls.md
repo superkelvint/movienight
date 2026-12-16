@@ -72,6 +72,9 @@ Best for streaming presentations, desktop applications, or browser tabs:
 3. Check the **Share system audio** checkbox if you want participants to hear audio from your screen.
 4. Click **Share**.
 
+### Your Own Subtitle File
+While a video is playing, click **SRT** in the playback controls and choose a `.srt` file from your device. Captions follow the room's synchronized playback time and appear only on your screen; each viewer can choose their own subtitle file. Use **CC** to hide or show the loaded captions. The file is read locally and is not sent to the room.
+
 ---
 
 ## 4. Cinema Theater Controls

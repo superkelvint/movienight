@@ -145,6 +145,7 @@
       <main class="chat-section">
         <div class="stage-wrapper" id="screen-share-container">
           <video id="screen-share-video" autoplay playsinline></video>
+          <div id="local-subtitle-overlay" class="local-subtitle-overlay hidden" aria-live="off"></div>
 
           <!-- Participant Webcam Overlay on Both Sides of Player -->
           <div id="webcam-grid" class="webcam-stage-grid">
@@ -189,6 +190,13 @@
                 <i class="fas fa-volume-up"></i>
               </button>
               <input type="range" id="tpVol" min="0" max="1" step="0.01" value="1">
+              <button class="iconbtn subtitle-file-btn" id="subtitleFileBtn" title="Choose your own .srt subtitles" aria-label="Choose your own SRT subtitles">
+                <i class="fas fa-file-lines"></i> SRT
+              </button>
+              <input type="file" id="subtitle-file-input" accept=".srt,application/x-subrip,text/plain" hidden>
+              <button class="iconbtn subtitle-toggle-btn hidden" id="subtitleToggleBtn" title="Hide subtitles" aria-label="Hide subtitles" aria-pressed="true">
+                CC
+              </button>
             </div>
             <div class="tp-common">
               <button class="iconbtn" id="stage-cam-btn" title="Turn Camera On">

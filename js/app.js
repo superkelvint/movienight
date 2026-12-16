@@ -43,6 +43,8 @@ const state = {
   groupVideoDuration: 0,
   groupVideoCurrentTime: 0,
   groupVideoIsPlaying: false,
+  localSubtitleCues: [],
+  localSubtitlesVisible: true,
   ignoreYtStateEvents: false,
   videoSyncHeartbeatTimer: null,
   transportTickerTimer: null,
@@ -285,6 +287,10 @@ const elements = {
   // Screen share & Group video
   screenShareContainer: document.getElementById("screen-share-container"),
   screenShareVideo: document.getElementById("screen-share-video"),
+  subtitleFileInput: document.getElementById("subtitle-file-input"),
+  subtitleFileBtn: document.getElementById("subtitleFileBtn"),
+  subtitleToggleBtn: document.getElementById("subtitleToggleBtn"),
+  localSubtitleOverlay: document.getElementById("local-subtitle-overlay"),
   screenShareUser: document.getElementById("screen-share-user"),
   streamTypeIcon: document.getElementById("stream-type-icon"),
   stopScreenShareBtn: document.getElementById("stop-screen-share"),
@@ -540,6 +546,112 @@ function fmtTransportTime(s) {
   return minutes + ":" + String(seconds).padStart(2, "0");
 }
 
+function parseSrtTimestamp(value) {
+  const match = value.match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{1,3})$/);
+  if (!match) return null;
+  const milliseconds = Number(match[4].padEnd(3, "0"));
+  return (
+    Number(match[1]) * 3600 +
+    Number(match[2]) * 60 +
+    Number(match[3]) +
+    milliseconds / 1000
+  );
+}
+
+function parseSrt(text) {
+  const cues = [];
+  const blocks = text.replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n\s*\n/);
+  for (const block of blocks) {
+    const lines = block.split("\n");
+    const timingIndex = lines.findIndex((line) =>
+      /^\s*\d{2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{1,3}(?:\s+.*)?\s*$/.test(line),
+    );
+    if (timingIndex < 0) continue;
+
+    const timing = lines[timingIndex].match(
+      /(\d{2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{1,3})/,
+    );
+    const start = parseSrtTimestamp(timing[1]);
+    const end = parseSrtTimestamp(timing[2]);
+    const caption = lines
+      .slice(timingIndex + 1)
+      .join("\n")
+      .replace(/<br\s*\/?\s*>/gi, "\n")
+      .replace(/<[^>]*>/g, "")
+      .replace(/\{[^}]*\}/g, "")
+      .trim();
+    if (start !== null && end > start && caption) {
+      cues.push({ start, end, text: caption });
+    }
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}
+
+function renderLocalSubtitle() {
+  const overlay = elements.localSubtitleOverlay;
+  if (!overlay) return;
+  const time = getActiveVideoCurrentTime();
+  let cue = null;
+  if (state.localSubtitlesVisible) {
+    let low = 0;
+    let high = state.localSubtitleCues.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (state.localSubtitleCues[middle].start <= time) low = middle + 1;
+      else high = middle;
+    }
+    for (let index = low - 1; index >= 0; index--) {
+      const candidate = state.localSubtitleCues[index];
+      if (time < candidate.end) {
+        cue = candidate;
+        break;
+      }
+    }
+  }
+  overlay.textContent = cue ? cue.text : "";
+  overlay.classList.toggle("hidden", !cue);
+}
+
+function clearLocalSubtitles() {
+  state.localSubtitleCues = [];
+  state.localSubtitlesVisible = true;
+  if (elements.localSubtitleOverlay) {
+    elements.localSubtitleOverlay.textContent = "";
+    elements.localSubtitleOverlay.classList.add("hidden");
+  }
+  if (elements.subtitleToggleBtn) {
+    elements.subtitleToggleBtn.classList.add("hidden");
+    elements.subtitleToggleBtn.setAttribute("aria-pressed", "false");
+    elements.subtitleToggleBtn.title = "No subtitles loaded";
+  }
+}
+
+async function loadLocalSubtitles(file) {
+  if (!file || !/\.srt$/i.test(file.name)) {
+    showError("Choose an .srt subtitle file.");
+    return;
+  }
+  try {
+    const cues = parseSrt(await file.text());
+    if (!cues.length) {
+      showError("No valid subtitles were found in that .srt file.");
+      return;
+    }
+    state.localSubtitleCues = cues;
+    state.localSubtitlesVisible = true;
+    if (elements.subtitleToggleBtn) {
+      elements.subtitleToggleBtn.classList.remove("hidden");
+      elements.subtitleToggleBtn.setAttribute("aria-pressed", "true");
+      elements.subtitleToggleBtn.title = "Hide subtitles";
+    }
+    renderLocalSubtitle();
+    showToast(`Loaded your subtitles: ${file.name}`, "success", 2500);
+  } catch (error) {
+    console.warn("Could not read subtitle file:", error);
+    showError("Could not read that subtitle file.");
+  }
+}
+
 function getActiveVideoDuration() {
   if (state.groupVideoIsEmbed) {
     if (state.ytPlayer && typeof state.ytPlayer.getDuration === "function") {
@@ -643,7 +755,6 @@ function startTransportTicker() {
     if (tpSeek && duration > 0 && !tpSeek.matches(":active")) {
       tpSeek.value = Math.min(1000, Math.max(0, (curTime / duration) * 1000));
     }
-
     // For non-presenters watching WebRTC stream: smoothly increment local playback offset between heartbeats if playing
     if (
       !state.isGroupVideoPresenter &&
@@ -655,6 +766,7 @@ function startTransportTicker() {
         state.groupVideoCurrentTime = duration;
       }
     }
+    renderLocalSubtitle();
   }, 250);
 }
 
@@ -672,6 +784,30 @@ function setupTransportControls() {
   const tpMuteBtn = document.getElementById("tpMuteBtn");
   const tpVol = document.getElementById("tpVol");
   const tpFsBtn = document.getElementById("tpFsBtn");
+
+  if (elements.subtitleFileBtn && elements.subtitleFileInput) {
+    elements.subtitleFileBtn.addEventListener("click", () => {
+      elements.subtitleFileInput.click();
+    });
+    elements.subtitleFileInput.addEventListener("change", () => {
+      const file = elements.subtitleFileInput.files?.[0];
+      if (file) loadLocalSubtitles(file);
+      elements.subtitleFileInput.value = "";
+    });
+  }
+  if (elements.subtitleToggleBtn) {
+    elements.subtitleToggleBtn.addEventListener("click", () => {
+      state.localSubtitlesVisible = !state.localSubtitlesVisible;
+      elements.subtitleToggleBtn.setAttribute(
+        "aria-pressed",
+        String(state.localSubtitlesVisible),
+      );
+      elements.subtitleToggleBtn.title = state.localSubtitlesVisible
+        ? "Hide subtitles"
+        : "Show subtitles";
+      renderLocalSubtitle();
+    });
+  }
 
   if (videoEl) {
     videoEl.addEventListener("timeupdate", () => {
@@ -3368,6 +3504,7 @@ function stopScreenShare() {
 }
 
 function handleScreenShareStop() {
+  clearLocalSubtitles();
   state.screenShareUser = null;
   state.screenShareUserId = null;
   document.getElementById("stageEmpty")?.classList.remove("hidden");
@@ -4414,6 +4551,7 @@ function callPeerForGroupVideo(peerId, stream, title) {
 }
 
 function stopGroupVideo() {
+  clearLocalSubtitles();
   cleanUpActivePlayer();
 
   if (elements.screenShareVideo) {
@@ -4500,6 +4638,7 @@ function stopGroupVideo() {
 }
 
 function handleGroupVideoStart(data) {
+  clearLocalSubtitles();
   state.screenShareUser = `${data.username} (streaming: ${data.title})`;
   state.screenShareUserId = data.userId;
   state.groupVideoTitle = data.title;
@@ -4619,6 +4758,7 @@ function handleGroupVideoStart(data) {
 }
 
 function handleGroupVideoStop() {
+  clearLocalSubtitles();
   state.screenShareUser = null;
   state.screenShareUserId = null;
   state.groupVideoIsEmbed = false;

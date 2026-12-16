@@ -626,6 +626,40 @@ h1 em {
   background: #000;
 }
 
+.local-subtitle-overlay {
+  position: absolute;
+  z-index: 2;
+  left: 8%;
+  right: 8%;
+  bottom: 78px;
+  pointer-events: none;
+  color: #fff;
+  font: 600 clamp(16px, 2.2vw, 30px)/1.35 var(--fu);
+  text-align: center;
+  white-space: pre-line;
+  text-shadow: 0 2px 3px #000, 0 0 7px #000, 1px 1px 2px #000;
+}
+
+.local-subtitle-overlay.hidden {
+  display: none !important;
+}
+
+.subtitle-file-btn,
+.subtitle-toggle-btn {
+  flex: none;
+  width: auto;
+  min-width: 42px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.subtitle-toggle-btn[aria-pressed="true"] {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+
 /* Webcam Stage Grid (Both sides of player) */
 .webcam-stage-grid {
   position: absolute;
