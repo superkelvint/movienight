@@ -695,7 +695,8 @@ h1 em {
 }
 
 .subtitle-file-btn,
-.subtitle-toggle-btn {
+.subtitle-toggle-btn,
+.subtitle-offset-btn {
   flex: none;
   width: auto;
   min-width: 42px;
@@ -703,6 +704,19 @@ h1 em {
   gap: 5px;
   font-size: 11px;
   white-space: nowrap;
+}
+
+.subtitle-offset-readout {
+  flex: none;
+  min-width: 42px;
+  color: var(--ink2);
+  font: 600 10px var(--fm);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.subtitle-offset-readout.hidden {
+  display: none !important;
 }
 
 .subtitle-toggle-btn[aria-pressed="true"] {

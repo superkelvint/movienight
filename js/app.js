@@ -46,6 +46,7 @@ const state = {
   groupVideoIsPlaying: false,
   localSubtitleCues: [],
   localSubtitlesVisible: true,
+  localSubtitleOffsetSeconds: 0,
   ignoreYtStateEvents: false,
   videoSyncHeartbeatTimer: null,
   transportTickerTimer: null,
@@ -295,6 +296,9 @@ const elements = {
   subtitleFileInput: document.getElementById("subtitle-file-input"),
   subtitleFileBtn: document.getElementById("subtitleFileBtn"),
   subtitleToggleBtn: document.getElementById("subtitleToggleBtn"),
+  subtitleEarlierBtn: document.getElementById("subtitleEarlierBtn"),
+  subtitleLaterBtn: document.getElementById("subtitleLaterBtn"),
+  subtitleOffsetReadout: document.getElementById("subtitleOffsetReadout"),
   localSubtitleOverlay: document.getElementById("local-subtitle-overlay"),
   screenShareUser: document.getElementById("screen-share-user"),
   streamTypeIcon: document.getElementById("stream-type-icon"),
@@ -595,7 +599,8 @@ function parseSrt(text) {
 function renderLocalSubtitle() {
   const overlay = elements.localSubtitleOverlay;
   if (!overlay) return;
-  const time = getActiveVideoCurrentTime();
+  const time =
+    getActiveVideoCurrentTime() - state.localSubtitleOffsetSeconds;
   let cue = null;
   if (state.localSubtitlesVisible) {
     let low = 0;
@@ -617,9 +622,29 @@ function renderLocalSubtitle() {
   overlay.classList.toggle("hidden", !cue);
 }
 
+function updateSubtitleOffsetReadout() {
+  const readout = elements.subtitleOffsetReadout;
+  if (!readout) return;
+  const offset = state.localSubtitleOffsetSeconds;
+  const formatted = `${offset >= 0 ? "+" : "−"}${Math.abs(offset).toFixed(1)}s`;
+  readout.textContent = formatted;
+  readout.title = `Subtitle delay ${formatted}; positive values show subtitles later`;
+}
+
+function adjustLocalSubtitleOffset(deltaSeconds) {
+  if (!state.localSubtitleCues.length) return;
+  state.localSubtitleOffsetSeconds = Math.max(
+    -30,
+    Math.min(30, state.localSubtitleOffsetSeconds + deltaSeconds),
+  );
+  updateSubtitleOffsetReadout();
+  renderLocalSubtitle();
+}
+
 function clearLocalSubtitles() {
   state.localSubtitleCues = [];
   state.localSubtitlesVisible = true;
+  state.localSubtitleOffsetSeconds = 0;
   if (elements.localSubtitleOverlay) {
     elements.localSubtitleOverlay.textContent = "";
     elements.localSubtitleOverlay.classList.add("hidden");
@@ -629,6 +654,11 @@ function clearLocalSubtitles() {
     elements.subtitleToggleBtn.setAttribute("aria-pressed", "false");
     elements.subtitleToggleBtn.title = "No subtitles loaded";
   }
+  [
+    elements.subtitleEarlierBtn,
+    elements.subtitleLaterBtn,
+    elements.subtitleOffsetReadout,
+  ].forEach((control) => control?.classList.add("hidden"));
 }
 
 async function loadLocalSubtitles(file) {
@@ -644,11 +674,18 @@ async function loadLocalSubtitles(file) {
     }
     state.localSubtitleCues = cues;
     state.localSubtitlesVisible = true;
+    state.localSubtitleOffsetSeconds = 0;
     if (elements.subtitleToggleBtn) {
       elements.subtitleToggleBtn.classList.remove("hidden");
       elements.subtitleToggleBtn.setAttribute("aria-pressed", "true");
       elements.subtitleToggleBtn.title = "Hide subtitles";
     }
+    [
+      elements.subtitleEarlierBtn,
+      elements.subtitleLaterBtn,
+      elements.subtitleOffsetReadout,
+    ].forEach((control) => control?.classList.remove("hidden"));
+    updateSubtitleOffsetReadout();
     renderLocalSubtitle();
     showToast(`Loaded your subtitles: ${file.name}`, "success", 2500);
   } catch (error) {
@@ -813,6 +850,12 @@ function setupTransportControls() {
       renderLocalSubtitle();
     });
   }
+  elements.subtitleEarlierBtn?.addEventListener("click", () =>
+    adjustLocalSubtitleOffset(-0.5),
+  );
+  elements.subtitleLaterBtn?.addEventListener("click", () =>
+    adjustLocalSubtitleOffset(0.5),
+  );
 
   if (videoEl) {
     videoEl.addEventListener("click", () => {
